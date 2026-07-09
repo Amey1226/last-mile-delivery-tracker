@@ -91,4 +91,4 @@ tests/                   unit tests
 - [x] Phase 4: orders, lifecycle, history, notifications
 - [x] Phase 5: assignment + failed/reschedule flow
 - [x] Phase 6: frontend (customer/agent/admin)
-- [ ] Phase 7: README, SYSTEM_DESIGN.md, deploy-ready
+- [x] Phase 7: README, SYSTEM_DESIGN.md, deploy-ready

@@ -1,5 +1,8 @@
 # Dispatch — Last-Mile Delivery Tracker
 
+**Live demo:** https://last-mile-delivery-tracker-rho.vercel.app
+**Source:** https://github.com/Amey1226/last-mile-delivery-tracker
+
 A full-stack delivery management platform. Customers and admins create orders with
 auto-calculated charges, delivery agents are assigned intelligently (zone-first,
 distance tie-breaks), and customers are notified at every step. Failed deliveries

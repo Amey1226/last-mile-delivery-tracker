@@ -88,7 +88,7 @@ tests/                   unit tests
 - [x] Phase 1: Prisma schema + migration (incl. append-only trigger) + seed
 - [x] Phase 2: rate engine (pure) + unit tests
 - [x] Phase 3: auth + role guard
-- [ ] Phase 4: orders, lifecycle, history, notifications
+- [x] Phase 4: orders, lifecycle, history, notifications
 - [ ] Phase 5: assignment + failed/reschedule flow
 - [ ] Phase 6: frontend (customer/agent/admin)
 - [ ] Phase 7: README, SYSTEM_DESIGN.md, deploy-ready

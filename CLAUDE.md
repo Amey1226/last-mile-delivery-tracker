@@ -90,5 +90,5 @@ tests/                   unit tests
 - [x] Phase 3: auth + role guard
 - [x] Phase 4: orders, lifecycle, history, notifications
 - [x] Phase 5: assignment + failed/reschedule flow
-- [ ] Phase 6: frontend (customer/agent/admin)
+- [x] Phase 6: frontend (customer/agent/admin)
 - [ ] Phase 7: README, SYSTEM_DESIGN.md, deploy-ready

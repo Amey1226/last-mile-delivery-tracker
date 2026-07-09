@@ -87,7 +87,7 @@ tests/                   unit tests
 - [x] Phase 0: scaffold, CLAUDE.md, .env.example, git init
 - [x] Phase 1: Prisma schema + migration (incl. append-only trigger) + seed
 - [x] Phase 2: rate engine (pure) + unit tests
-- [ ] Phase 3: auth + role guard
+- [x] Phase 3: auth + role guard
 - [ ] Phase 4: orders, lifecycle, history, notifications
 - [ ] Phase 5: assignment + failed/reschedule flow
 - [ ] Phase 6: frontend (customer/agent/admin)

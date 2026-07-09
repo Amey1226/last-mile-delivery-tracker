@@ -1,0 +1,218 @@
+// Prisma schema — Last-Mile Delivery Tracker
+// Datasource URL is configured in prisma.config.ts (Prisma 7 convention).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enums ----------
+
+enum Role {
+  CUSTOMER
+  AGENT
+  ADMIN
+}
+
+enum OrderType {
+  B2B
+  B2C
+}
+
+enum RateType {
+  INTRA
+  INTER
+}
+
+enum PaymentType {
+  PREPAID
+  COD
+}
+
+enum OrderStatus {
+  CREATED
+  ASSIGNED
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED
+}
+
+enum AgentStatus {
+  AVAILABLE
+  BUSY
+  OFFLINE
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+}
+
+enum NotificationStatus {
+  SENT
+  FAILED
+  LOGGED
+}
+
+// ---------- Models ----------
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role
+  phone        String?
+  createdAt    DateTime @default(now())
+
+  agentProfile     Agent?
+  ordersAsCustomer Order[]        @relation("CustomerOrders")
+  ordersCreated    Order[]        @relation("CreatedOrders")
+  notifications    Notification[]
+}
+
+model Zone {
+  id   String @id @default(cuid())
+  name String
+  code String @unique
+
+  areas        Area[]
+  agents       Agent[]
+  pickupOrders Order[] @relation("PickupZone")
+  dropOrders   Order[] @relation("DropZone")
+}
+
+// Area→Zone mapping is THE zone-detection mechanism (admin-managed, no hardcoding).
+model Area {
+  id      String @id @default(cuid())
+  name    String
+  pincode String @unique
+  zoneId  String
+  zone    Zone   @relation(fields: [zoneId], references: [id])
+
+  pickupOrders Order[] @relation("PickupArea")
+  dropOrders   Order[] @relation("DropArea")
+
+  @@index([zoneId])
+}
+
+// One card per (orderType, rateType) — 4 total. Admin-editable, never hardcoded.
+model RateCard {
+  id        String    @id @default(cuid())
+  orderType OrderType
+  rateType  RateType
+  perKgRate Decimal   @db.Decimal(10, 2)
+  baseRate  Decimal?  @db.Decimal(10, 2)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([orderType, rateType])
+}
+
+model CodSurcharge {
+  id        String    @id @default(cuid())
+  orderType OrderType @unique
+  amount    Decimal   @db.Decimal(10, 2)
+  updatedAt DateTime  @updatedAt
+}
+
+model Agent {
+  id            String      @id @default(cuid())
+  userId        String      @unique
+  user          User        @relation(fields: [userId], references: [id])
+  currentZoneId String?
+  currentZone   Zone?       @relation(fields: [currentZoneId], references: [id])
+  lat           Float?
+  lng           Float?
+  status        AgentStatus @default(AVAILABLE)
+
+  assignedOrders Order[]
+
+  @@index([status, currentZoneId])
+}
+
+model Order {
+  id          String @id @default(cuid())
+  customerId  String
+  customer    User   @relation("CustomerOrders", fields: [customerId], references: [id])
+  createdById String
+  createdBy   User   @relation("CreatedOrders", fields: [createdById], references: [id])
+
+  pickupAddress String
+  pickupAreaId  String
+  pickupArea    Area   @relation("PickupArea", fields: [pickupAreaId], references: [id])
+  dropAddress   String
+  dropAreaId    String
+  dropArea      Area   @relation("DropArea", fields: [dropAreaId], references: [id])
+
+  lengthCm           Decimal @db.Decimal(10, 2)
+  breadthCm          Decimal @db.Decimal(10, 2)
+  heightCm           Decimal @db.Decimal(10, 2)
+  actualWeightKg     Decimal @db.Decimal(10, 3)
+  volumetricWeightKg Decimal @db.Decimal(10, 3)
+  chargeableWeightKg Decimal @db.Decimal(10, 3)
+
+  orderType   OrderType
+  paymentType PaymentType
+
+  // Snapshot of the rate computation at creation time (breakdown is reproducible
+  // from these + the applied rate values below).
+  pickupZoneId String
+  pickupZone   Zone     @relation("PickupZone", fields: [pickupZoneId], references: [id])
+  dropZoneId   String
+  dropZone     Zone     @relation("DropZone", fields: [dropZoneId], references: [id])
+  rateType     RateType
+  baseCharge   Decimal  @db.Decimal(10, 2)
+  codSurcharge Decimal  @db.Decimal(10, 2)
+  totalCharge  Decimal  @db.Decimal(10, 2)
+
+  currentStatus   OrderStatus @default(CREATED)
+  assignedAgentId String?
+  assignedAgent   Agent?      @relation(fields: [assignedAgentId], references: [id])
+  rescheduledDate DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  statusHistory OrderStatusHistory[]
+  notifications Notification[]
+
+  @@index([customerId])
+  @@index([currentStatus])
+  @@index([assignedAgentId])
+  @@index([pickupZoneId])
+}
+
+// APPEND-ONLY. A Postgres trigger (see migration) rejects UPDATE/DELETE at the
+// DB level. Application code must only ever INSERT here.
+model OrderStatusHistory {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id])
+  status    OrderStatus
+  actorId   String
+  actorRole Role
+  note      String?
+  timestamp DateTime    @default(now())
+
+  @@index([orderId, timestamp])
+}
+
+model Notification {
+  id         String              @id @default(cuid())
+  orderId    String
+  order      Order               @relation(fields: [orderId], references: [id])
+  customerId String
+  customer   User                @relation(fields: [customerId], references: [id])
+  channel    NotificationChannel
+  message    String
+  status     NotificationStatus
+  sentAt     DateTime            @default(now())
+
+  @@index([orderId])
+}

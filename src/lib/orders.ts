@@ -61,8 +61,10 @@ export async function transitionOrder(params: {
   override?: boolean;
   /** Extra order fields to set atomically with the status change. */
   orderData?: Record<string, unknown>;
+  /** Assign this agent atomically: verifies AVAILABLE, marks BUSY. */
+  assignAgentId?: string;
 }) {
-  const { orderId, to, actor, note, override = false, orderData } = params;
+  const { orderId, to, actor, note, override = false, orderData, assignAgentId } = params;
 
   const updated = await prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
@@ -90,9 +92,27 @@ export async function transitionOrder(params: {
       });
     }
 
+    // Assignment: re-check availability inside the transaction (two admins
+    // auto-assigning concurrently must not double-book an agent), then BUSY.
+    if (assignAgentId) {
+      const claimed = await tx.agent.updateMany({
+        where: { id: assignAgentId, status: "AVAILABLE" },
+        data: { status: "BUSY" },
+      });
+      if (claimed.count === 0) {
+        const exists = await tx.agent.findUnique({ where: { id: assignAgentId } });
+        if (!exists) throw new ApiError(404, "AGENT_NOT_FOUND", "Agent not found");
+        throw new ApiError(409, "AGENT_UNAVAILABLE", "Agent is not available");
+      }
+    }
+
     const result = await tx.order.update({
       where: { id: orderId },
-      data: { currentStatus: to, ...(orderData ?? {}) },
+      data: {
+        currentStatus: to,
+        ...(assignAgentId ? { assignedAgentId: assignAgentId } : {}),
+        ...(orderData ?? {}),
+      },
       include: ORDER_INCLUDE,
     });
 

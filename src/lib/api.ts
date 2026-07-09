@@ -31,6 +31,10 @@ export function handleError(e: unknown): NextResponse {
     const path = first.path.join(".");
     return fail(400, "VALIDATION_ERROR", path ? `${path}: ${first.message}` : first.message);
   }
+  // Prisma unique-constraint violation (e.g. duplicate zone code or pincode).
+  if (typeof e === "object" && e !== null && (e as { code?: string }).code === "P2002") {
+    return fail(409, "DUPLICATE", "A record with that unique value already exists");
+  }
   console.error("Unhandled API error:", e);
   return fail(500, "INTERNAL_ERROR", "Something went wrong");
 }
